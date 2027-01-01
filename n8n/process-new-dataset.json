@@ -1,0 +1,174 @@
+{
+  "id": "insightaiUpload1",
+  "name": "InsightAI: process a new dataset",
+  "nodes": [
+    {
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -200
+      ],
+      "parameters": {
+        "content": "## Process a new dataset\nSend a CSV or Excel file to this webhook. It is uploaded, checked and summarised, and the summary is the reply.\n\nThe webhook asks for the same header as the API, so strangers cannot add files.",
+        "width": 420,
+        "height": 220
+      }
+    },
+    {
+      "id": "webhook",
+      "name": "Receive file",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        100
+      ],
+      "webhookId": "insightai-dataset",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightai-dataset",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "insightaiApiKey01",
+          "name": "InsightAI API key"
+        }
+      }
+    },
+    {
+      "id": "settings",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        100
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "baseUrl",
+              "name": "baseUrl",
+              "value": "http://api:8000/api/v1",
+              "type": "string"
+            },
+            {
+              "id": "lang",
+              "name": "lang",
+              "value": "en",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "stripBinary": false
+        },
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "upload",
+      "name": "Upload",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.baseUrl }}/datasets/upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "insightaiApiKey01",
+          "name": "InsightAI API key"
+        }
+      }
+    },
+    {
+      "id": "digest",
+      "name": "Get digest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').item.json.baseUrl }}/datasets/{{ $json.id }}/digest?lang={{ $('Settings').item.json.lang }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "insightaiApiKey01",
+          "name": "InsightAI API key"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Receive file": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Upload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload": {
+      "main": [
+        [
+          {
+            "node": "Get digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Riyadh"
+  }
+}

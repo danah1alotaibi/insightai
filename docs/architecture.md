@@ -1,21 +1,17 @@
 # Architecture
 
-## Target system
-
-Dashed boxes are not built yet.
+## System
 
 ```mermaid
 flowchart LR
   U[Browser: React] -->|REST /api/v1| API[FastAPI]
-  API --> S[Services]
+  N8N[n8n] -->|API key| API
+  API --> S[Services: analytics, reports, recommendations]
+  API --> AG[LangGraph agent]
+  S --> ML[ML: anomalies, forecasting]
+  AG -->|fixed read-only tools| S
+  AG -.->|only with user consent| LLM[Language model]
   S --> DB[(PostgreSQL)]
-  S -.-> ML[ML: anomalies, forecasting]
-  S -.-> AG[LangGraph agent]
-  AG -.->|fixed tools only| ML
-  AG -.->|with user consent| LLM[LLM provider]
-  N8N[n8n] -.->|API calls| API
-  classDef planned stroke-dasharray: 5 5
-  class ML,AG,LLM,N8N planned
 ```
 
 One backend application with clear internal layers (a modular monolith). It is simpler to
@@ -27,6 +23,8 @@ run and debug than microservices, and the layers allow splitting later.
 |---|---|---|
 | `backend/app/api` | HTTP: routes, status codes, cookies | services, schemas |
 | `backend/app/services` | Business rules | models, core |
+| `backend/app/ml` | Anomaly detection, forecasting, evaluation | pandas, scikit-learn only |
+| `backend/app/agent` | Assistant: rules, tools, graph, number check | services |
 | `backend/app/models` | Database tables | SQLAlchemy |
 | `backend/app/schemas` | Request and response validation | Pydantic |
 | `backend/app/core` | Config, security, logging, rate limit | nothing in the app |
@@ -34,14 +32,14 @@ run and debug than microservices, and the layers allow splitting later.
 | `frontend/src/features` | Feature state (auth) | lib |
 | `frontend/src/pages`, `components` | Screens and UI | features, lib, i18n |
 
-Later phases add `backend/app/ml`, `backend/app/agent`, `data/` and `n8n/`.
-
 ## Database
 
 ```mermaid
 erDiagram
   users ||--o{ refresh_tokens : has
   users ||--o{ datasets : owns
+  users ||--o{ api_keys : creates
+  datasets ||--|| dataset_files : stores
   users {
     uuid id PK
     string email UK
@@ -55,13 +53,44 @@ erDiagram
     timestamp expires_at
     timestamp revoked_at
   }
+  api_keys {
+    uuid id PK
+    uuid user_id FK
+    string key_hash UK
+    timestamp last_used_at
+  }
   datasets {
     uuid id PK
     uuid owner_id FK
     string name
     int row_count
+    json columns
+    json mapping
+    json cleaning
+  }
+  dataset_files {
+    uuid dataset_id PK
+    bytes content
   }
 ```
+
+## From file to dashboard
+
+```mermaid
+flowchart LR
+  F[CSV / XLSX] --> I[ingest.py: read as text, detect types]
+  I --> M[mapping.py: suggest column meaning]
+  I --> P[(Parquet in dataset_files)]
+  P --> C[profiling.py: apply cleaning recipe]
+  C --> Q[Quality page]
+  C --> A[analytics.py: KPIs, trend, breakdowns]
+  M --> A
+  A --> D[Dashboard]
+```
+
+The stored rows never change. Cleaning is a small recipe in `datasets.cleaning` that is applied
+on every read, so it can be undone. Mapping turns the user's column names into fixed roles, so
+`analytics.py` never sees a real column name.
 
 ## Session flow
 
@@ -82,11 +111,23 @@ sequenceDiagram
   A-->>B: new access token + new cookie
 ```
 
+## How a forecast is validated
+
+```mermaid
+flowchart LR
+  A[Older history] --> B[Validation 1] --> C[Validation 2] --> D[Validation 3] --> E[Final test] --> F[Future]
+```
+
+Models are compared on the three validation periods. The winner is scored once on the final test,
+then retrained on everything. Features are calendar facts known in advance (weekday, trend,
+Ramadan, Eid, Hajj), so later sales cannot leak into a prediction. A test changes the final days
+and checks that the predictions for them stay the same.
+
 ## Assumptions
 
 - Single-user ownership of datasets; no teams or roles yet.
 - Web and API are served from one origin (Vite proxy in development).
-- Plotly.js is added in Phase 2, when there is data to chart.
+- Plotly.js uses its basic bundle and loads only when a chart is shown.
 - UI components follow the shadcn/ui pattern and were added by hand.
   `components.json` lets the shadcn CLI add more.
 - Translations are a small typed dictionary. Switch to i18next if plural rules or lazy

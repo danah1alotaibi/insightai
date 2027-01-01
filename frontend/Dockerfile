@@ -1,8 +1,15 @@
-# Development server. A production image (static build + nginx) is planned for Phase 6.
-FROM node:22-alpine
+# `dev` is used by docker-compose.yml, `production` by docker-compose.prod.yml.
+FROM node:22-alpine AS dev
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 EXPOSE 5173
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+
+FROM dev AS build
+RUN npm run build
+
+FROM caddy:2-alpine AS production
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/dist /srv

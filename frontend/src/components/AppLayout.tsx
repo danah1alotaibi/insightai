@@ -23,16 +23,16 @@ import { PreferenceButtons } from "./PreferenceButtons";
 import { Button } from "./ui/button";
 import { Alert } from "./ui/primitives";
 
-export const NAV: { path: string; label: Key; icon: typeof Bot; phase?: number }[] = [
+export const NAV: { path: string; label: Key; icon: typeof Bot }[] = [
   { path: "overview", label: "overview", icon: LayoutDashboard },
   { path: "datasets", label: "datasets", icon: Database },
-  { path: "quality", label: "quality", icon: ShieldCheck, phase: 2 },
-  { path: "analytics", label: "analytics", icon: BarChart3, phase: 2 },
-  { path: "anomalies", label: "anomalies", icon: AlertTriangle, phase: 3 },
-  { path: "forecasting", label: "forecasting", icon: TrendingUp, phase: 3 },
-  { path: "assistant", label: "assistant", icon: Bot, phase: 4 },
-  { path: "recommendations", label: "recommendations", icon: Lightbulb, phase: 4 },
-  { path: "reports", label: "reports", icon: FileText, phase: 5 },
+  { path: "quality", label: "quality", icon: ShieldCheck },
+  { path: "analytics", label: "analytics", icon: BarChart3 },
+  { path: "anomalies", label: "anomalies", icon: AlertTriangle },
+  { path: "forecasting", label: "forecasting", icon: TrendingUp },
+  { path: "assistant", label: "assistant", icon: Bot },
+  { path: "recommendations", label: "recommendations", icon: Lightbulb },
+  { path: "reports", label: "reports", icon: FileText },
   { path: "settings", label: "settings", icon: Settings },
 ];
 
@@ -103,7 +103,7 @@ export function AppLayout() {
         <div className="flex justify-end px-4 py-2">
           <PreferenceButtons />
         </div>
-        <main className="mx-auto max-w-5xl px-4 pb-10">
+        <main className="mx-auto max-w-6xl px-4 pb-10">
           {failed && <Alert>{t("errNetwork")}</Alert>}
           <Outlet />
         </main>

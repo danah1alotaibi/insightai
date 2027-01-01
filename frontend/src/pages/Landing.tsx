@@ -35,7 +35,6 @@ export function Landing() {
             </>
           )}
         </div>
-        <p className="mt-10 text-sm text-muted">{t("earlyBuild")}</p>
       </main>
     </div>
   );

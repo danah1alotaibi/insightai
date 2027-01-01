@@ -1,13 +1,21 @@
 import { Link, Navigate, Outlet, Route, Routes } from "react-router-dom";
-import { AppLayout, NAV } from "@/components/AppLayout";
-import { Card, PageTitle } from "@/components/ui/primitives";
+import { AppLayout } from "@/components/AppLayout";
+import { PageTitle } from "@/components/ui/primitives";
 import { useAuth } from "@/features/auth/AuthContext";
 import { usePreferences } from "@/i18n/preferences";
 import { AuthPage } from "@/pages/AuthPage";
-import { Datasets, Overview } from "@/pages/Datasets";
+import { DatasetProvider } from "@/features/datasets/DatasetContext";
+import { Analytics } from "@/pages/Analytics";
+import { Anomalies } from "@/pages/Anomalies";
+import { Assistant } from "@/pages/Assistant";
+import { Datasets } from "@/pages/Datasets";
+import { Forecasting } from "@/pages/Forecasting";
 import { Landing } from "@/pages/Landing";
+import { Overview } from "@/pages/Overview";
+import { Quality } from "@/pages/Quality";
+import { Recommendations } from "@/pages/Recommendations";
+import { Reports } from "@/pages/Reports";
 import { Settings } from "@/pages/Settings";
-import type { Key } from "@/i18n/translations";
 
 /** A UX guard only. The real protection is the API checking every request. */
 function RequireAuth() {
@@ -20,21 +28,6 @@ function RequireAuth() {
       </p>
     );
   return user ? <Outlet /> : <Navigate to="/login" replace />;
-}
-
-function Planned({ title, phase }: { title: Key; phase: number }) {
-  const { t, lang } = usePreferences();
-  return (
-    <>
-      <PageTitle>{t(title)}</PageTitle>
-      <Card>
-        <h2 className="font-semibold">{t("planned")}</h2>
-        <p className="mt-1 text-sm text-muted">
-          {t("plannedText")} {phase.toLocaleString(lang)}.
-        </p>
-      </Card>
-    </>
-  );
 }
 
 function NotFound() {
@@ -56,14 +49,25 @@ export function App() {
       <Route path="/login" element={<AuthPage key="login" mode="login" />} />
       <Route path="/register" element={<AuthPage key="register" mode="register" />} />
       <Route element={<RequireAuth />}>
-        <Route path="/app" element={<AppLayout />}>
+        <Route
+          path="/app"
+          element={
+            <DatasetProvider>
+              <AppLayout />
+            </DatasetProvider>
+          }
+        >
           <Route index element={<Navigate to="overview" replace />} />
           <Route path="overview" element={<Overview />} />
           <Route path="datasets" element={<Datasets />} />
+          <Route path="quality" element={<Quality />} />
+          <Route path="analytics" element={<Analytics />} />
           <Route path="settings" element={<Settings />} />
-          {NAV.filter((n) => n.phase).map((n) => (
-            <Route key={n.path} path={n.path} element={<Planned title={n.label} phase={n.phase!} />} />
-          ))}
+          <Route path="anomalies" element={<Anomalies />} />
+          <Route path="forecasting" element={<Forecasting />} />
+          <Route path="assistant" element={<Assistant />} />
+          <Route path="recommendations" element={<Recommendations />} />
+          <Route path="reports" element={<Reports />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFound />} />

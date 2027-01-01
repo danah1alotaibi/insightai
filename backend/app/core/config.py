@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     cookie_secure: bool = False  # set to true when served over HTTPS
     cors_origins: list[str] = ["http://localhost:5173"]
     login_attempts_per_minute: int = 10
+    max_upload_mb: int = 10
+    max_rows: int = 100_000
+    max_columns: int = 100
+    max_datasets_per_user: int = 20
+    # Optional. Any OpenAI-compatible API. Without these the assistant runs in demo mode.
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
 
 
 @lru_cache

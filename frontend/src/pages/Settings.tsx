@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { PreferenceButtons } from "@/components/PreferenceButtons";
 import { Button } from "@/components/ui/button";
 import { Alert, Card, Field, PageTitle } from "@/components/ui/primitives";
+import { AiConsentCard } from "@/features/settings/AiConsentCard";
+import { ApiKeysCard } from "@/features/settings/ApiKeysCard";
 import { useAuth } from "@/features/auth/AuthContext";
 import { usePreferences } from "@/i18n/preferences";
 import type { Key } from "@/i18n/translations";
@@ -81,6 +83,8 @@ export function Settings() {
           <h2 className="mb-2 font-semibold">{t("appearance")}</h2>
           <PreferenceButtons />
         </Card>
+        <AiConsentCard />
+        <ApiKeysCard />
       </div>
     </>
   );

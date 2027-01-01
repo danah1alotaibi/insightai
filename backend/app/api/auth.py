@@ -99,7 +99,10 @@ def read_me(user: User = Depends(get_current_user)):
 def update_me(
     body: ProfileUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
-    user.full_name = body.full_name
+    if body.full_name is not None:
+        user.full_name = body.full_name
+    if body.llm_consent is not None:
+        user.llm_consent = body.llm_consent
     db.commit()
     return user
 

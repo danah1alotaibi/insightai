@@ -33,7 +33,10 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
 
       - name: Install backend
-        run: pip install -r backend/requirements-dev.txt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-noto-core
+          pip install -r backend/requirements-dev.txt pip-audit
       - name: Create test database
         run: PGPASSWORD=insightai createdb -h localhost -U insightai insightai_test
       - name: Lint and test backend
@@ -42,6 +45,13 @@ jobs:
           ruff check .
           ruff format --check .
           pytest -q
+
+      - name: Check dependencies for known vulnerabilities
+        # CVE-2026-137940 is in Pillow's ImageMath. Pillow is only here for WeasyPrint, and
+        # the app never calls ImageMath. No fixed version exists yet (January 2027).
+        run: |
+          pip-audit -r backend/requirements.txt --ignore-vuln CVE-2026-137940
+          cd frontend && npm audit --omit=dev
 
       - name: Build frontend
         working-directory: frontend
@@ -56,3 +66,26 @@ jobs:
           cd frontend
           npx playwright install --with-deps chromium
           npm run e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create throwaway secrets
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" >> .env
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+      - name: Development stack
+        run: |
+          docker compose up --build -d
+          scripts/smoke_test.sh http://localhost:5173
+          docker compose down
+      - name: Production stack
+        run: |
+          docker compose -f docker-compose.prod.yml up --build -d
+          scripts/smoke_test.sh https://localhost
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          docker compose logs --tail 50
+          docker compose -f docker-compose.prod.yml logs --tail 50

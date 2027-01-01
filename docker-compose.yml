@@ -18,6 +18,11 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://insightai:${POSTGRES_PASSWORD}@db:5432/insightai
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # reaches Ollama on your own machine
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -25,7 +30,9 @@ services:
         condition: service_healthy
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      target: dev
     environment:
       API_PROXY_TARGET: http://api:8000
     ports:
@@ -33,5 +40,19 @@ services:
     depends_on:
       - api
 
+  # Optional: docker compose --profile automation up -d
+  n8n:
+    image: n8nio/n8n:2.50.23
+    profiles: ["automation"]
+    environment:
+      GENERIC_TIMEZONE: Asia/Riyadh
+      N8N_SECURE_COOKIE: "false" # plain HTTP on localhost only
+      N8N_DIAGNOSTICS_ENABLED: "false"
+    ports:
+      - "127.0.0.1:5678:5678"
+    volumes:
+      - n8ndata:/home/node/.n8n
+
 volumes:
   pgdata:
+  n8ndata:

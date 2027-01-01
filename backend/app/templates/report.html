@@ -1,0 +1,82 @@
+{% macro legend(items) %}<p class="legend muted">{% for name, color in items %}<span><i style="background: {{ color }}"></i>{{ name }}</span>{% endfor %}</p>{% endmacro %}<!doctype html>
+<html lang="{{ lang }}" dir="{{ 'rtl' if ar else 'ltr' }}">
+<head>
+<meta charset="utf-8">
+<title>{{ t.title }}</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 16mm;
+  @bottom-center { content: counter(page) " / " counter(pages); font: 8pt sans-serif; color: #526077 } }
+body { font: 10pt/1.55 "Noto Sans Arabic", "Noto Naskh Arabic", "Noto Sans", "DejaVu Sans", sans-serif; color: #0f1b2d }
+h1 { font-size: 20pt; margin: 0 }
+h2 { font-size: 13pt; margin: 9mm 0 2mm; color: #0f1b33; border-bottom: .6pt solid #dde3ec; padding-bottom: 1mm; break-after: avoid }
+h3 { font-size: 10.5pt; margin: 4mm 0 1mm; break-after: avoid }
+p { margin: 1mm 0 } ul { margin: 1mm 0; padding-inline-start: 5mm }
+.muted { color: #526077; font-size: 9pt }
+.badge { border: .6pt solid #526077; border-radius: 3pt; padding: 0 4pt; font-size: 8.5pt }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 }
+th, td { text-align: start; padding: 1.4mm 2mm; border-bottom: .5pt solid #dde3ec; vertical-align: top }
+th { color: #526077; font-weight: 600; font-size: 9pt }
+.card { border: .6pt solid #dde3ec; border-radius: 4pt; padding: 3mm; margin: 2.5mm 0; break-inside: avoid }
+.chart { direction: ltr; break-inside: avoid; margin: 2mm 0 }
+.legend span { margin-inline-end: 5mm } .legend i { display: inline-block; width: 4mm; height: 1.2mm; margin-inline-end: 1.5mm; vertical-align: middle }
+.bars td { border: 0; padding: .7mm 1.5mm; vertical-align: middle } .bars .name { width: 30% } .bars .value { width: 12% } .bars div { background: #0b8f88; height: 3.6mm; border-radius: 1mm }
+.label { font-weight: 600; color: #0b7a75 }
+</style>
+</head>
+<body>
+<p class="muted">InsightAI</p>
+<h1>{{ t.title }}</h1>
+<p><bdi>{{ name }}</bdi>{% if synthetic %} <span class="badge">{{ t.synthetic }}</span>{% endif %}</p>
+<p class="muted">{{ period }}{% if period %} · {% endif %}{{ t.created }} {{ created }}</p>
+
+<h2>{{ t.summary }}</h2>
+<ul>{% for line in summary %}<li>{{ line }}</li>{% endfor %}</ul>
+
+{% if kpis %}
+<h2>{{ t.kpis }}</h2>
+<table><tr><th>{{ t.metric }}</th><th>{{ t.value }}</th><th>{{ t.before }}</th><th>{{ t.change }}</th></tr>
+{% for row in kpis %}<tr>{% for cell in row %}<td><bdi>{{ cell }}</bdi></td>{% endfor %}</tr>{% endfor %}</table>
+<p class="muted">{{ comparison }}</p>
+{% endif %}
+
+{% for chart in charts %}
+{% if loop.first %}<h2>{{ t.charts }}</h2>{% endif %}
+<h3>{{ chart.title }}</h3>
+{% if chart.svg %}{{ legend(chart.legend) }}<div class="chart">{{ chart.svg }}</div>
+{% else %}<table class="bars">{% for b in chart.bars %}<tr><td class="name"><bdi>{{ b.name }}</bdi></td><td><div style="width: {{ b.width }}%"></div></td><td class="value"><bdi>{{ b.value }}</bdi></td></tr>{% endfor %}</table>{% endif %}
+{% endfor %}
+
+{% if anomalies is not none %}
+<h2>{{ t.anomalies }}</h2>
+<p>{{ anomaly_count }}</p>
+{% for a in anomalies %}
+<div class="card"><strong>{{ a.title }}</strong> <span class="muted">{{ a.when }} · {{ a.severity_label }}</span>
+<p><span class="label">{{ t.fact }}:</span> {{ a.facts | join(' · ') }}</p>
+<p><span class="label">{{ t.hypothesis }}:</span> {{ a.hypotheses | join(' ') }}</p>
+<p><span class="label">{{ t.steps }}:</span> {{ a.steps | join(' ') }}</p></div>
+{% endfor %}
+{% endif %}
+
+{% if forecast %}
+<h2>{{ t.forecast }}</h2>
+{% for line in forecast.lines %}<p>{{ line }}</p>{% endfor %}
+{% if forecast.svg %}{{ legend(forecast.legend) }}<div class="chart">{{ forecast.svg }}</div>
+<table><tr><th>{{ t.model }}</th><th>{{ t.validation }}</th><th>{{ t.test_mae }}</th><th>{{ t.test_rmse }}</th></tr>
+{% for row in forecast.scores %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</table>{% endif %}
+{% endif %}
+
+{% if cards is not none %}
+<h2>{{ t.recommendations }}</h2>
+{% for c in cards %}
+<div class="card"><span class="muted">{{ c.category_label }} · {{ t.priority }}: {{ c.priority_label }}</span>
+<p><span class="label">{{ t.finding }}:</span> {{ c.finding }}</p>
+<p><span class="label">{{ t.recommendation }}:</span> {{ c.recommendation }}</p>
+<p><span class="label">{{ t.assumption }}:</span> {{ c.assumption }}</p>
+<p><span class="label">{{ t.steps }}:</span> {{ c.actions | join(' ') }}</p></div>
+{% else %}<p>{{ t.none }}</p>{% endfor %}
+{% endif %}
+
+<h2>{{ t.method }}</h2>
+<ul>{% for line in t.method_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+</body>
+</html>

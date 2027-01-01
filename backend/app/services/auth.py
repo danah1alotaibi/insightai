@@ -10,6 +10,10 @@ from app.core import security
 from app.core.config import get_settings
 from app.models import RefreshToken, User
 
+# A page reloaded twice quickly aborts the first refresh after the server rotated the token,
+# so the browser honestly sends the old one again. Inside this window that is not theft.
+REUSE_GRACE = timedelta(seconds=15)
+
 
 class EmailTakenError(Exception):
     pass
@@ -49,9 +53,9 @@ def issue_refresh_token(db: Session, user: User) -> str:
 
 
 def consume_refresh_token(db: Session, raw: str) -> User | None:
-    """Rotation: each refresh token works once.
+    """Rotation: each refresh token works once, apart from a few seconds of grace.
 
-    Reuse of a revoked token suggests theft, so every session of that user ends.
+    Later reuse suggests theft, so every session of that user ends.
     """
     token = db.scalar(
         select(RefreshToken)
@@ -62,11 +66,14 @@ def consume_refresh_token(db: Session, raw: str) -> User | None:
         return None
     user = db.get(User, token.user_id)
     if token.revoked_at is not None:
+        if token.rotated and datetime.now(UTC) - token.revoked_at < REUSE_GRACE:
+            return user
         revoke_all(db, user)
         return None
     if token.expires_at < datetime.now(UTC):
         return None
     token.revoked_at = datetime.now(UTC)
+    token.rotated = True
     db.commit()
     return user
 
@@ -89,5 +96,6 @@ def revoke_all(db: Session, user: User) -> None:
         .where(RefreshToken.user_id == user.id, RefreshToken.revoked_at.is_(None))
         .values(revoked_at=datetime.now(UTC))
     )
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id).values(rotated=False))
     user.token_version += 1
     db.commit()

@@ -16,7 +16,6 @@ test("register, reload, settings, language, sign out, sign in", async ({ page })
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Welcome, Demo User" })).toBeVisible();
   await expect(page.getByText("No datasets yet")).toBeVisible();
-  await page.screenshot({ path: `${shots}/overview.png` });
 
   // The session must survive reloads (cookie + token rotation).
   await page.reload();
@@ -63,11 +62,11 @@ test("mobile menu navigates and two tabs keep the session", async ({ page, conte
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("button", { name: "Open menu" }).click();
   await page.getByRole("link", { name: "Forecasting" }).click();
-  await expect(page.getByText("This page is planned for phase 3.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Forecasting" })).toBeVisible();
   await page.screenshot({ path: `${shots}/mobile.png` });
 
   const second = await context.newPage();
   await Promise.all([page.reload(), second.goto("/app/overview")]);
   await expect(second.getByRole("heading", { name: "Welcome, Mobile User" })).toBeVisible();
-  await expect(page.getByText("This page is planned for phase 3.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Forecasting" })).toBeVisible();
 });

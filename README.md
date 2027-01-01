@@ -1,110 +1,125 @@
 # InsightAI
 
-AI-powered business intelligence and decision support platform.
+Business intelligence and decision support in Arabic and English. Upload a sales file and get
+KPIs, anomaly alerts, forecasts, recommendations, an assistant and a PDF report.
 
-> **Status: Phase 1 of 6.** Accounts, database and the bilingual workspace work.
-> Data upload, analytics, ML and the AI assistant are **not built yet**.
-> See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+![Anomaly detection](docs/screenshots/anomalies.png)
 
-## Problem and proposed solution
+[Analytics](docs/screenshots/analytics.png) · [Forecasting](docs/screenshots/forecasting.png) ·
+[Assistant](docs/screenshots/assistant.png) · [Recommendations](docs/screenshots/recommendations.png) ·
+[Data quality](docs/screenshots/quality.png) · [Arabic on a phone](docs/screenshots/analytics-ar-mobile.png)
 
-Managers have business data but often lack the skills to analyse it. InsightAI aims to turn
-uploaded files into KPIs, anomaly alerts, forecasts and grounded recommendations, in Arabic
-and English.
+## Problem and solution
 
-## Working today
+Managers have business data but often lack the time or skills to analyse it. Averages also hide
+problems: in the demo data, two bad weeks in one city disappear inside a normal-looking month.
+InsightAI finds them, says what was observed, and keeps that apart from what is only a guess.
 
-- Register, sign in, sign out, edit profile, change password
-- Argon2id password hashing, short-lived JWT access tokens, rotating refresh tokens
-- Per-user dataset isolation (metadata endpoints)
-- Arabic (RTL) and English (LTR), light and dark, desktop and mobile layouts
+## Features
 
-![Overview](docs/screenshots/overview.png)
+- **Upload** CSV or Excel with any column names. Types are detected, including Arabic headers and digits
+- **Data quality**: missing values, duplicates, statistics, correlation, reversible cleaning
+- **Dashboard**: revenue, expenses, profit, margin, growth, filters, period comparison
+- **Anomaly detection**: Isolation Forest plus robust statistics on transactions, weeks and locations
+- **Forecasting** for 30, 60 and 90 days, always compared with a simple baseline
+- **Assistant** built with LangGraph. Works without any API key in a labelled demo mode
+- **Recommendations** that separate finding, recommendation and assumption
+- **Reports**: PDF in English or Arabic, CSV export, n8n workflows
+- Accounts, per-user isolation, light and dark mode, right-to-left layout
 
-## Stack
+## Run it
 
-React, TypeScript, Vite, Tailwind CSS, shadcn-style components, Lucide · FastAPI,
-SQLAlchemy, Pydantic, Alembic · PostgreSQL 16 · Pytest, Playwright, GitHub Actions, Docker.
-
-Architecture and diagrams: [docs/architecture.md](docs/architecture.md)
-
-## Run with Docker
+Needs Docker. In GitHub Codespaces it is already installed.
 
 ```bash
 cp .env.example .env      # fill POSTGRES_PASSWORD and JWT_SECRET
 docker compose up --build
 ```
 
-App: http://localhost:5173 · API docs: http://localhost:8000/docs
+App: http://localhost:5173 · API documentation: http://localhost:8000/docs
 
-## Run without Docker
+Create an account, then choose **Datasets → Load demo data**. That data is synthetic.
 
-Needs Python 3.13, Node 22 and PostgreSQL 16.
+Production: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · Automation: [n8n/README.md](n8n/README.md)
 
-```bash
-# database (once)
-psql -U postgres -c "CREATE USER insightai WITH PASSWORD 'choose-one' CREATEDB"
-psql -U postgres -c "CREATE DATABASE insightai OWNER insightai"
-psql -U postgres -c "CREATE DATABASE insightai_test OWNER insightai"
+### Optional language model
 
-# terminal 1
-cd backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-# create backend/.env with DATABASE_URL and JWT_SECRET (see .env.example)
-alembic upgrade head
-uvicorn app.main:app --reload
+Set `LLM_BASE_URL` and `LLM_MODEL` (and `LLM_API_KEY` if needed) in `.env`. Any
+OpenAI-compatible API works, including a free local model through Ollama. Each user must then
+agree under Settings before anything is sent.
 
-# terminal 2
-cd frontend
-npm ci
-npm run dev
+## Stack
+
+React, TypeScript, Vite, Tailwind CSS, shadcn-style components, Plotly.js · FastAPI, SQLAlchemy,
+Pydantic, Alembic · PostgreSQL · pandas, NumPy, scikit-learn, LangGraph, WeasyPrint · n8n ·
+Docker, Caddy, GitHub Actions, Pytest, Playwright
+
+Diagrams and design decisions: [docs/architecture.md](docs/architecture.md)
+
+## Machine learning
+
+| Task | Method | Measured on synthetic data |
+|---|---|---|
+| Unusual transactions | Isolation Forest, confirmed by a robust z-score | 91% found, 79% of flags correct (10 fresh datasets) |
+| Unusual weeks | Each region against its previous eight weeks | Cost spike 10 of 10, sales drop 7 of 10 |
+| Forecast | Ridge or gradient boosting with Hijri seasons, chosen on earlier periods | Beats the baseline in 10 of 15 tests, by 2 to 5% on average |
+
+The forecast gain is modest and is reported as it is. Details: [docs/ML_EVALUATION.md](docs/ML_EVALUATION.md)
+
+## Assistant
+
+```mermaid
+flowchart LR
+  Q[Question] --> P[plan]
+  P -->|tool calls| A[act: 8 read-only tools]
+  A --> P
+  P -->|done| W[answer]
+  W --> V[verify: every number must come from a tool]
+  V --> R[Reply]
 ```
+
+The tools have validated arguments. There is no generated SQL or Python. If a language model
+writes a number that no tool returned, its answer is replaced by a calculated one.
 
 ## Test
 
 ```bash
-cd backend
-# set TEST_DATABASE_URL if your password differs; this database is WIPED by tests
-pytest
-
-cd ../frontend          # with the API running
-npx playwright install chromium
-npm run build && npm run e2e
+cd backend && pip install -r requirements-dev.txt && pytest     # needs PostgreSQL, see below
+cd frontend && npm ci && npx playwright install chromium && npm run e2e   # needs the API on :8000
+scripts/smoke_test.sh http://localhost:5173                     # checks a running installation
 ```
 
-End-to-end tests create accounts in the development database. Set
-`LOGIN_ATTEMPTS_PER_MINUTE=100` on the API if you run them repeatedly.
-
-## API
-
-| Method | Path (under `/api/v1`) | Auth | Purpose |
-|---|---|---|---|
-| GET | `/health` | none | API and database check |
-| POST | `/auth/register`, `/auth/login` | none | Start a session |
-| POST | `/auth/refresh`, `/auth/logout` | cookie | Rotate or end a session |
-| GET, PATCH | `/users/me` | bearer | Profile |
-| POST | `/users/me/password` | bearer | Change password |
-| GET | `/datasets`, `/datasets/{id}` | bearer | Own datasets only |
+`pytest` uses the database in `TEST_DATABASE_URL` and **wipes it**. Its name must end in `_test`.
+PDF tests need Pango (`apt install libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0`).
+Set `LOGIN_ATTEMPTS_PER_MINUTE=100` on the API before running the browser tests repeatedly.
 
 ## Security
 
-- Access token is kept in memory; refresh token is `httpOnly`, `SameSite=Strict`.
-- Reusing a rotated refresh token ends all of that user's sessions.
-- Another user's dataset returns 404.
-- Validation errors never echo the submitted values.
-- Secrets come from environment variables. Set `COOKIE_SECURE=true` behind HTTPS.
+See [SECURITY.md](SECURITY.md) for the review, and how uploaded files are kept from steering the
+assistant.
+
+## How numbers are calculated
+
+- Profit is the mapped profit column, or revenue − expenses where profit is missing.
+- Margin uses only records that have both revenue and profit.
+- Growth compares equal periods and is hidden when earlier data does not cover the whole period.
+- Missing amounts are left out of totals, and the app says so.
 
 ## Known limitations
 
-- Signing out revokes the refresh token; an issued access token lives up to 15 minutes.
-- Rate limiting is in memory and per client IP. Behind a proxy (including the Vite dev
-  server) all users share one IP, so it needs trusted proxy headers before deployment.
-- Registration reveals whether an email exists. No email verification or password reset.
-- Docker setup is for development only.
+- All measurements use synthetic data. Real data will be harder.
+- The daily forecast range aims to contain 80% of days and contained 67 to 74% in tests.
+- Anomalies need 100 records, and weekly checks need about 8 records a week per region.
+- Demo mode understands common questions only, and does not remember earlier ones.
+- Number checking catches invented figures, not wrong wording around a correct figure.
+- Dates such as 03/04/2025 are read as day/month when the file gives no clue.
+- Decimal commas, Hijri dates in files, old `.xls` files and several currencies are not supported.
+- No email verification, password reset, teams or roles. Registration reveals whether an email exists.
+- Rate limits are kept in memory, so the API should run as one process.
 
-## Roadmap
+## Possible next steps
 
-2. Upload, cleaning, exploration, dashboard · 3. Anomaly detection, forecasting ·
-4. Bilingual agent, recommendations · 5. PDF reports, n8n, UI polish ·
-6. Security review, deployment, demo
+Password reset by email · teams and roles · background jobs for larger files · external factors
+such as promotions in the forecast · a correction button that lets users mark false alarms
+
+Status and test results: [PROJECT_STATUS.md](PROJECT_STATUS.md)

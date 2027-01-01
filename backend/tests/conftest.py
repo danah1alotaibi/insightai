@@ -11,6 +11,9 @@ os.environ["DATABASE_URL"] = os.environ.get(
 )
 os.environ["JWT_SECRET"] = "test-only-secret-that-is-long-enough-123456"
 os.environ["COOKIE_SECURE"] = "false"
+# Settings on the developer's machine or in CI must not change what the tests check.
+os.environ["LOGIN_ATTEMPTS_PER_MINUTE"] = "10"
+os.environ["LLM_BASE_URL"] = os.environ["LLM_MODEL"] = os.environ["LLM_API_KEY"] = ""
 
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

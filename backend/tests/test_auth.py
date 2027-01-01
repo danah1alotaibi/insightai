@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.models import Dataset, User
 
@@ -76,7 +76,7 @@ def test_protected_route_rejects_missing_forged_and_expired_tokens(client):
         assert client.get("/api/v1/users/me", headers=bearer(token)).status_code == 401
 
 
-def test_refresh_rotates_and_reuse_ends_all_sessions(client):
+def test_refresh_rotates_and_late_reuse_ends_all_sessions(client, db):
     register(client)
     old = client.cookies.get("refresh_token")
     first = client.post("/api/v1/auth/refresh")
@@ -85,12 +85,23 @@ def test_refresh_rotates_and_reuse_ends_all_sessions(client):
 
     new_cookie = client.cookies.get("refresh_token")
     client.cookies.clear()
+    db.execute(text("UPDATE refresh_tokens SET revoked_at = revoked_at - interval '1 minute'"))
+    db.commit()
     stolen = client.post("/api/v1/auth/refresh", headers={"Cookie": f"refresh_token={old}"})
     assert stolen.status_code == 401
     after = client.post("/api/v1/auth/refresh", headers={"Cookie": f"refresh_token={new_cookie}"})
     assert after.status_code == 401
     token = first.json()["access_token"]
     assert client.get("/api/v1/users/me", headers=bearer(token)).status_code == 401
+
+
+def test_quick_double_reload_keeps_the_session(client):
+    register(client)
+    old = {"Cookie": f"refresh_token={client.cookies.get('refresh_token')}"}
+    client.cookies.clear()
+    assert client.post("/api/v1/auth/refresh", headers=old).status_code == 200
+    client.cookies.clear()
+    assert client.post("/api/v1/auth/refresh", headers=old).status_code == 200
 
 
 def test_logout_revokes_refresh_token(client):
